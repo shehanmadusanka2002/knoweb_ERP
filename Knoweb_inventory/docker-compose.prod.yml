@@ -1,0 +1,253 @@
+version: '3.8'
+
+services:
+  inventory-db:
+    image: mysql:8.0
+    container_name: inventory-mysql-prod
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: inventory_db
+    ports:
+      - "3307:3306" # Using 3307 to avoid conflict with host MySQL
+    volumes:
+      - inventory_mysql_data:/var/lib/mysql
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 800M
+
+  service-discovery:
+    build: ./service-discovery
+    container_name: service-discovery-prod
+    ports:
+      - "8761:8761"
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway-prod
+    ports:
+      - "9080:8080"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+      JWT_SECRET: 5367566B59703373367639792F423F4528482B4D6251655468576D5A7134743777217A25432A462D4A614E645267556B58703272357538782F413F4428472B4B
+    depends_on:
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 450M
+
+  product-service:
+    build: ./product-service
+    container_name: product-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/product_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  inventory-service:
+    build: ./inventory-service
+    container_name: inventory-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/inventory_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  order-service:
+    build: ./order-service
+    container_name: order-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/order_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  warehouse-service:
+    build: ./warehouse-service
+    container_name: warehouse-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/warehouse_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  supplier-service:
+    build: ./supplier-service
+    container_name: supplier-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/supplier_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  user-service:
+    build: ./user-service
+    container_name: user-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/user_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    volumes:
+      - /var/www/inventory/uploads:/app/uploads
+    deploy:
+      resources:
+        limits:
+          memory: 450M
+
+  notification-service:
+    build: ./notification-service
+    container_name: notification-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/notification_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  identity-service:
+    build: ./identity-service
+    container_name: identity-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/identity_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+      JWT_SECRET: 5367566B59703373367639792F423F4528482B4D6251655468576D5A7134743777217A25432A462D4A614E645267556B58703272357538782F413F4428472B4B
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 450M
+
+  catalog-service:
+    build: ./catalog-service
+    container_name: catalog-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/catalog_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+  reporting-service:
+    build: ./reporting-service
+    container_name: reporting-service-prod
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://inventory-db:3306/reporting_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root123
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-discovery:8761/eureka/
+    depends_on:
+      - inventory-db
+      - service-discovery
+    networks:
+      - inventory-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+
+volumes:
+  inventory_mysql_data:
+
+
+networks:
+  inventory-network:
+    driver: bridge

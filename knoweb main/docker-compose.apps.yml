@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # Main Website Backend
+  main-backend:
+    build:
+      context: ./backend-spring
+    container_name: main-backend-prod
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_HOST=inventory-db
+      - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASSWORD=root123
+      - SPRING_DATASOURCE_URL=jdbc:mysql://inventory-db:3306/centralized_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root123
+      - APP_DATASOURCE_CENTRAL_URL=jdbc:mysql://inventory-db:3306/centralized_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - APP_DATASOURCE_INVENTORY_URL=jdbc:mysql://inventory-db:3306/inventory_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - APP_DATASOURCE_HRM_URL=jdbc:mysql://inventory-db:3306/hrm?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - APP_DATASOURCE_GINUM_URL=jdbc:mysql://inventory-db:3306/ginum_apps?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      - APP_JWT_SECRET=5367566B59703373367639792F423F4528482B4D6251655468576D5A7134743777217A25432A462D4A614E645267556B58703272357538782F413F4428472B4B
+    volumes:
+      - main-backend-uploads:/app/uploads
+    networks:
+      - inventory-network
+    restart: always
+
+  # Main Website Frontend
+  main-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: main-frontend-prod
+    ports:
+      - "3000:80"
+    networks:
+      - inventory-network
+    restart: always
+
+  # Ginum Backend
+  ginum-backend:
+    build:
+      context: ./ginuma/ginum-backend-main
+    container_name: ginum-backend-prod
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:mysql://inventory-db:3306/ginum_apps
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root123
+    networks:
+      - inventory-network
+    restart: always
+
+  # Ginum Frontend
+  ginum-frontend:
+    build:
+      context: ./ginuma/ginum-frontend-main
+    container_name: ginum-frontend-prod
+    ports:
+      - "3001:80"
+    networks:
+      - inventory-network
+    restart: always
+
+networks:
+  inventory-network:
+    external: true
+    name: inventory_inventory-network
+
+volumes:
+  main-backend-uploads:

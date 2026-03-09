@@ -298,24 +298,39 @@ public class CompanyService {
     
     private com.example.GinumApps.enums.CompanyCategory mapIndustryToCategory(String industryType) {
         if (industryType == null) {
-            return com.example.GinumApps.enums.CompanyCategory.IT_AND_TECHNOLOGY;
+            return com.example.GinumApps.enums.CompanyCategory.PROFESSIONAL_SERVICES;
         }
         
-        // Map common industry types
+        // Map industry types from Knoweb Inventory to Ginuma CompanyCategory
         return switch (industryType.toUpperCase()) {
+            // Exact matches from Knoweb Inventory
+            case "PHARMACY" -> com.example.GinumApps.enums.CompanyCategory.HEALTHCARE_AND_LIFE_SCIENCES;
+            case "RETAIL" -> com.example.GinumApps.enums.CompanyCategory.MARKETING_AND_E_COMMERCE;
+            case "MANUFACTURING" -> com.example.GinumApps.enums.CompanyCategory.MANUFACTURING_AND_LOGISTICS;
+            case "ECOMMERCE" -> com.example.GinumApps.enums.CompanyCategory.MARKETING_AND_E_COMMERCE;
+            case "HEALTHCARE" -> com.example.GinumApps.enums.CompanyCategory.HEALTHCARE_AND_LIFE_SCIENCES;
+            case "CONSTRUCTION" -> com.example.GinumApps.enums.CompanyCategory.CONSTRUCTION_AND_ENGINEERING;
+            case "FOOD_BEVERAGE", "FOOD", "BEVERAGE" -> com.example.GinumApps.enums.CompanyCategory.HOSPITALITY_AND_TOURISM;
+            case "LOGISTICS" -> com.example.GinumApps.enums.CompanyCategory.MANUFACTURING_AND_LOGISTICS;
+            case "GENERAL" -> com.example.GinumApps.enums.CompanyCategory.PROFESSIONAL_SERVICES;
+            
+            // Additional mappings for other possible values
             case "EDUCATION", "EDTECH" -> com.example.GinumApps.enums.CompanyCategory.EDUCATION_AND_EDTECH;
             case "FINANCE", "BANKING" -> com.example.GinumApps.enums.CompanyCategory.FINANCE;
             case "CREATIVE", "DESIGN" -> com.example.GinumApps.enums.CompanyCategory.CREATIVE_AND_DESIGN;
             case "REAL_ESTATE", "PROPERTY" -> com.example.GinumApps.enums.CompanyCategory.REAL_ESTATE_AND_PROPERTY_MANAGEMENT;
-            case "CONSTRUCTION", "ENGINEERING" -> com.example.GinumApps.enums.CompanyCategory.CONSTRUCTION_AND_ENGINEERING;
             case "HOSPITALITY", "TOURISM" -> com.example.GinumApps.enums.CompanyCategory.HOSPITALITY_AND_TOURISM;
             case "IT", "TECHNOLOGY", "SOFTWARE" -> com.example.GinumApps.enums.CompanyCategory.IT_AND_TECHNOLOGY;
-            case "MARKETING", "ECOMMERCE" -> com.example.GinumApps.enums.CompanyCategory.MARKETING_AND_E_COMMERCE;
-            case "MANUFACTURING", "LOGISTICS" -> com.example.GinumApps.enums.CompanyCategory.MANUFACTURING_AND_LOGISTICS;
-            case "HEALTHCARE", "LIFE_SCIENCES" -> com.example.GinumApps.enums.CompanyCategory.HEALTHCARE_AND_LIFE_SCIENCES;
-            case "PROFESSIONAL_SERVICES" -> com.example.GinumApps.enums.CompanyCategory.PROFESSIONAL_SERVICES;
-            case "GENERAL", "OTHER" -> com.example.GinumApps.enums.CompanyCategory.IT_AND_TECHNOLOGY;
-            default -> com.example.GinumApps.enums.CompanyCategory.IT_AND_TECHNOLOGY;
+            case "MARKETING" -> com.example.GinumApps.enums.CompanyCategory.MARKETING_AND_E_COMMERCE;
+            case "ENGINEERING" -> com.example.GinumApps.enums.CompanyCategory.CONSTRUCTION_AND_ENGINEERING;
+            case "LIFE_SCIENCES" -> com.example.GinumApps.enums.CompanyCategory.HEALTHCARE_AND_LIFE_SCIENCES;
+            case "PROFESSIONAL_SERVICES", "SERVICES" -> com.example.GinumApps.enums.CompanyCategory.PROFESSIONAL_SERVICES;
+            
+            // Default fallback
+            default -> {
+                System.out.println("⚠️ Unknown industry type '" + industryType + "', defaulting to PROFESSIONAL_SERVICES");
+                yield com.example.GinumApps.enums.CompanyCategory.PROFESSIONAL_SERVICES;
+            }
         };
     }
     

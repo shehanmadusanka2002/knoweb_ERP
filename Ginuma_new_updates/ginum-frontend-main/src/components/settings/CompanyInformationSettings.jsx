@@ -50,11 +50,23 @@ const CompanyInformationSettings = () => {
         try {
             setLoading(true);
             const response = await api.get(`/api/companies/${companyId}`);
+            
+            // Try to get logo from API first, fallback to sessionStorage if not available
+            let logoUrl = "https://via.placeholder.com/150";
+            if (response.companyLogoBase64) {
+                logoUrl = `data:image/png;base64,${response.companyLogoBase64}`;
+            } else {
+                // Fallback to sessionStorage logo if API doesn't have one
+                const sessionLogo = sessionStorage.getItem("companyLogo");
+                if (sessionLogo) {
+                    logoUrl = sessionLogo;
+                    console.log("CompanySettings: Using logo from sessionStorage");
+                }
+            }
+            
             setCompany({
                 ...response,
-                logo: response.companyLogoBase64
-                    ? `data:image/png;base64,${response.companyLogoBase64}`
-                    : "https://via.placeholder.com/150",
+                logo: logoUrl,
             });
         } catch (err) {
             console.error("Error fetching company profile:", err);

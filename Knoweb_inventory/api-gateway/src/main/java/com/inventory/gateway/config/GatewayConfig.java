@@ -28,6 +28,11 @@ public class GatewayConfig {
                                                 .path("/api/organizations/logo/**")
                                                 .uri("lb://user-service"))
 
+                                // Static File Access (Uploaded Logos)
+                                .route("user-uploads-public", r -> r
+                                                .path("/uploads/**")
+                                                .uri("lb://user-service"))
+
                                 // Organization Registration
                                 .route("user-org-register", r -> r
                                                 .path("/api/organizations")

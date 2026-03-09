@@ -84,8 +84,8 @@ public class AuthService {
                     if (orgResponse.getBody().get("name") != null) {
                         orgName = (String) orgResponse.getBody().get("name");
                     }
-                    if (orgResponse.getBody().get("logo") != null) {
-                        logo = (String) orgResponse.getBody().get("logo");
+                    if (orgResponse.getBody().get("logoUrl") != null) {
+                        logo = (String) orgResponse.getBody().get("logoUrl");
                     }
                 }
             }
@@ -156,7 +156,7 @@ public class AuthService {
         organizationRequest.put("tinNo", signupRequest.getTinNo());
         organizationRequest.put("isVatRegistered", signupRequest.isVatRegistered());
         organizationRequest.put("vatNo", signupRequest.getVatNo());
-        organizationRequest.put("logo", signupRequest.getCompanyLogo());
+        organizationRequest.put("logoUrl", signupRequest.getCompanyLogo());
         organizationRequest.put("subscriptionTier", "STARTER");
         organizationRequest.put("isActive", true);
 
@@ -296,8 +296,8 @@ public class AuthService {
                     if (orgResponse.getBody().get("name") != null) {
                         orgName = (String) orgResponse.getBody().get("name");
                     }
-                    if (orgResponse.getBody().get("logo") != null) {
-                        logo = (String) orgResponse.getBody().get("logo");
+                    if (orgResponse.getBody().get("logoUrl") != null) {
+                        logo = (String) orgResponse.getBody().get("logoUrl");
                     }
                 }
             }

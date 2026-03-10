@@ -65,6 +65,17 @@ public class JwtAuthenticationFilter extends AbstractGatewayFilterFactory<JwtAut
                 
                 // Extract user info from token and add to request headers
                 Claims claims = getClaimsFromToken(token);
+                
+                // ===== SUBSCRIPTION ACCESS CONTROL =====
+                // Check allowedSystems and enforce access to specific system endpoints
+                @SuppressWarnings("unchecked")
+                List<String> allowedSystems = claims.get("allowedSystems", List.class);
+                
+                // Check if user has access to the requested system
+                if (!isSystemAccessAllowed(path, allowedSystems)) {
+                    return this.onError(exchange, "Access denied: Subscription does not include this system", HttpStatus.FORBIDDEN);
+                }
+                
                 ServerHttpRequest modifiedRequest = exchange.getRequest().mutate()
                         .header("X-User-Id", claims.get("userId").toString())
                         .header("X-Username", claims.getSubject())
@@ -88,6 +99,54 @@ public class JwtAuthenticationFilter extends AbstractGatewayFilterFactory<JwtAut
             String regex = pattern.replace("**", ".*").replace("*", "[^/]*");
             return path.matches(regex);
         });
+    }
+    
+    /**
+     * Check if the user has access to the requested system based on allowedSystems in JWT
+     * @param path Request URI path
+     * @param allowedSystems List of allowed systems from JWT claim
+     * @return true if access is allowed, false otherwise
+     */
+    private boolean isSystemAccessAllowed(String path, List<String> allowedSystems) {
+        // If no allowedSystems claim exists (legacy tokens or super admin), allow access
+        if (allowedSystems == null) {
+            logger.warn("No allowedSystems claim found in token - allowing access for backwards compatibility");
+            return true;
+        }
+        
+        // Check if request is for Ginuma system (/api/companies/**)
+        if (path.startsWith("/api/companies/") || path.equals("/api/companies")) {
+            if (!allowedSystems.contains("GINUMA")) {
+                logger.warn("Access denied: User does not have GINUMA subscription for path: {}", path);
+                return false;
+            }
+        }
+        
+        // Check if request is for Inventory system (/api/inventory/**)
+        if (path.startsWith("/api/inventory/") || path.equals("/api/inventory")) {
+            if (!allowedSystems.contains("INVENTORY")) {
+                logger.warn("Access denied: User does not have INVENTORY subscription for path: {}", path);
+                return false;
+            }
+        }
+        
+        // Add more system checks here as needed:
+        // - /api/product/** -> requires INVENTORY
+        // - /api/warehouse/** -> requires INVENTORY
+        // - /api/orders/** -> requires INVENTORY
+        // etc.
+        
+        // Check for specific inventory-related endpoints
+        if (path.startsWith("/api/product/") || path.startsWith("/api/warehouse/") || 
+            path.startsWith("/api/order/") || path.startsWith("/api/supplier/")) {
+            if (!allowedSystems.contains("INVENTORY")) {
+                logger.warn("Access denied: User does not have INVENTORY subscription for path: {}", path);
+                return false;
+            }
+        }
+        
+        // Default: allow access if no specific system restriction applies
+        return true;
     }
     
     private Key getSigningKey() {

@@ -1,0 +1,15 @@
+com\inventory\subscription\SubscriptionServiceApplication.class
+com\inventory\subscription\enums\SubscriptionStatus.class
+com\inventory\subscription\enums\SystemName.class
+com\inventory\subscription\model\PaymentRecord$PaymentRecordBuilder.class
+com\inventory\subscription\enums\CompanyStatus.class
+com\inventory\subscription\repository\SystemSubscriptionRepository.class
+com\inventory\subscription\model\CompanyTenant.class
+com\inventory\subscription\model\CompanyTenant$CompanyTenantBuilder.class
+com\inventory\subscription\model\PaymentRecord.class
+com\inventory\subscription\repository\PaymentRecordRepository.class
+com\inventory\subscription\service\SubscriptionService.class
+com\inventory\subscription\enums\PaymentApprovalStatus.class
+com\inventory\subscription\model\SystemSubscription$SystemSubscriptionBuilder.class
+com\inventory\subscription\model\SystemSubscription.class
+com\inventory\subscription\repository\CompanyTenantRepository.class

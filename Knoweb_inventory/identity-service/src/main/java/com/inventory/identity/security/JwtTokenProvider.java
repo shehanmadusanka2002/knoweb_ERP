@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -35,7 +36,7 @@ public class JwtTokenProvider {
         return Keys.hmacShaKeyFor(keyBytes);
     }
     
-    public String generateToken(Authentication authentication, Long userId, Long orgId, String tenantId, Long branchId) {
+    public String generateToken(Authentication authentication, Long userId, Long orgId, String tenantId, Long branchId, List<String> allowedSystems) {
         UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
         
         Map<String, Object> claims = new HashMap<>();
@@ -48,6 +49,11 @@ public class JwtTokenProvider {
         claims.put("roles", userPrincipal.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toList()));
+        
+        // Add allowedSystems claim for subscription enforcement
+        if (allowedSystems != null && !allowedSystems.isEmpty()) {
+            claims.put("allowedSystems", allowedSystems);
+        }
         
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
@@ -111,6 +117,17 @@ public class JwtTokenProvider {
                 .getBody();
         
         return claims.get("tenantId", String.class);
+    }
+    
+    @SuppressWarnings("unchecked")
+    public List<String> getAllowedSystemsFromToken(String token) {
+        Claims claims = Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
+                .build()
+                .parseClaimsJws(token)
+                .getBody();
+        
+        return claims.get("allowedSystems", List.class);
     }
     
     public boolean validateToken(String authToken) {

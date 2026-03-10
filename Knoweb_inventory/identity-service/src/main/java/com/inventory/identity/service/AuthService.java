@@ -1,6 +1,9 @@
 package com.inventory.identity.service;
 
 import com.inventory.identity.dto.*;
+import com.inventory.identity.exception.SubscriptionExpiredException;
+import com.inventory.identity.exception.SubscriptionRegistrationException;
+import com.inventory.identity.exception.UnauthorizedException;
 import com.inventory.identity.model.*;
 import com.inventory.identity.repository.*;
 import com.inventory.identity.security.JwtTokenProvider;
@@ -68,6 +71,38 @@ public class AuthService {
         user.setLastLogin(LocalDateTime.now());
         userRepository.save(user);
 
+        // ===== SUBSCRIPTION CHECK =====
+        // Check subscription status before generating JWT
+        List<String> allowedSystems = null;
+        if (user.getOrgId() != null) {
+            try {
+                String subscriptionUrl = "http://subscription-service/api/internal/subscriptions/access/" + user.getOrgId();
+                ResponseEntity<SubscriptionAccessResponse> subscriptionResponse = restTemplate.getForEntity(
+                        subscriptionUrl,
+                        SubscriptionAccessResponse.class);
+                
+                if (subscriptionResponse.getBody() != null) {
+                    SubscriptionAccessResponse subscriptionData = subscriptionResponse.getBody();
+                    
+                    // Check if company is blocked
+                    if (subscriptionData.isBlocked()) {
+                        throw new UnauthorizedException("Company account is blocked by the administrator.");
+                    }
+                    
+                    // Check if subscription expired (no allowed systems)
+                    allowedSystems = subscriptionData.getAllowedSystems();
+                    if (allowedSystems == null || allowedSystems.isEmpty()) {
+                        throw new SubscriptionExpiredException("Subscription expired. Please make a payment.");
+                    }
+                }
+            } catch (UnauthorizedException | SubscriptionExpiredException e) {
+                throw e; // Re-throw these specific exceptions
+            } catch (Exception e) {
+                System.err.println("Warning: Failed to check subscription status for orgId " + user.getOrgId() + ": " + e.getMessage());
+                // Continue with login but without allowedSystems - this is a fallback for backwards compatibility
+            }
+        }
+
         // Fetch organization to get tenantId, name, and logo
         String tenantId = "UNKNOWN";
         String orgName = "UNKNOWN";
@@ -95,7 +130,7 @@ public class AuthService {
         }
 
         String jwt = tokenProvider.generateToken(authentication, userDetails.getId(),
-                userDetails.getOrgId(), tenantId, userDetails.getBranchId());
+                userDetails.getOrgId(), tenantId, userDetails.getBranchId(), allowedSystems);
         String refreshToken = tokenProvider.generateRefreshToken(userDetails.getEmail());
 
         // Save refresh token
@@ -181,6 +216,75 @@ public class AuthService {
 
         if (orgId == null) {
             throw new RuntimeException("Error: Failed to get organization ID!");
+        }
+
+        // ===== STEP 1.5: Register with Subscription Service (12-month trial) =====
+        try {
+            String contactEmail = signupRequest.getContactEmail() != null 
+                    ? signupRequest.getContactEmail() 
+                    : signupRequest.getEmail();
+            
+            SubscriptionRegisterRequest subscriptionRequest = SubscriptionRegisterRequest.builder()
+                    .orgId(orgId)
+                    .companyName(signupRequest.getCompanyName())
+                    .contactEmail(contactEmail)
+                    .build();
+            
+            System.out.println("📝 Registering organization " + orgId + " with subscription-service (12-month trial)...");
+            
+            ResponseEntity<Map> subscriptionResponse = restTemplate.postForEntity(
+                    "http://subscription-service/api/internal/subscriptions/register",
+                    subscriptionRequest,
+                    Map.class);
+            
+            if (subscriptionResponse.getStatusCode().is2xxSuccessful()) {
+                System.out.println("✅ Successfully registered with subscription-service: orgId=" + orgId);
+                if (subscriptionResponse.getBody() != null) {
+                    System.out.println("   Trial Status: 12-month trial activated for GINUMA and INVENTORY");
+                    System.out.println("   Company Status: ACTIVE");
+                }
+            } else {
+                System.err.println("⚠️ Subscription service returned non-success status: " + subscriptionResponse.getStatusCode());
+                throw new SubscriptionRegistrationException(
+                        "Failed to register with subscription service. Status: " + subscriptionResponse.getStatusCode(),
+                        orgId);
+            }
+        } catch (org.springframework.web.client.HttpClientErrorException e) {
+            System.err.println("❌ HTTP Error registering with subscription-service:");
+            System.err.println("   Status: " + e.getStatusCode());
+            System.err.println("   Response: " + e.getResponseBodyAsString());
+            System.err.println("   OrgId: " + orgId);
+            
+            // This is a CRITICAL error - rollback registration
+            throw new SubscriptionRegistrationException(
+                    "Failed to register with subscription service: " + e.getMessage() + 
+                    ". Status: " + e.getStatusCode() + ". Response: " + e.getResponseBodyAsString(),
+                    orgId,
+                    e);
+        } catch (org.springframework.web.client.ResourceAccessException e) {
+            System.err.println("❌ Subscription-service is unreachable or down:");
+            System.err.println("   Error: " + e.getMessage());
+            System.err.println("   OrgId: " + orgId);
+            
+            // Service is down - this is CRITICAL, rollback registration
+            throw new SubscriptionRegistrationException(
+                    "Subscription service is currently unavailable. Please try again later. OrgId: " + orgId,
+                    orgId,
+                    e);
+        } catch (SubscriptionRegistrationException e) {
+            // Re-throw our custom exception
+            throw e;
+        } catch (Exception e) {
+            System.err.println("❌ Unexpected error registering with subscription-service:");
+            System.err.println("   Error: " + e.getMessage());
+            System.err.println("   OrgId: " + orgId);
+            e.printStackTrace();
+            
+            // Unknown error - this is CRITICAL, rollback registration
+            throw new SubscriptionRegistrationException(
+                    "Unexpected error during subscription registration: " + e.getMessage(),
+                    orgId,
+                    e);
         }
 
         // Step 2: Create User (owner) and link to organization
@@ -280,6 +384,38 @@ public class AuthService {
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 userDetails, null, userDetails.getAuthorities());
 
+        // ===== SUBSCRIPTION CHECK =====
+        // Check subscription status when refreshing token (status may have changed)
+        List<String> allowedSystems = null;
+        if (user.getOrgId() != null) {
+            try {
+                String subscriptionUrl = "http://subscription-service/api/internal/subscriptions/access/" + user.getOrgId();
+                ResponseEntity<SubscriptionAccessResponse> subscriptionResponse = restTemplate.getForEntity(
+                        subscriptionUrl,
+                        SubscriptionAccessResponse.class);
+                
+                if (subscriptionResponse.getBody() != null) {
+                    SubscriptionAccessResponse subscriptionData = subscriptionResponse.getBody();
+                    
+                    // Check if company is blocked
+                    if (subscriptionData.isBlocked()) {
+                        throw new UnauthorizedException("Company account is blocked by the administrator.");
+                    }
+                    
+                    // Check if subscription expired (no allowed systems)
+                    allowedSystems = subscriptionData.getAllowedSystems();
+                    if (allowedSystems == null || allowedSystems.isEmpty()) {
+                        throw new SubscriptionExpiredException("Subscription expired. Please make a payment.");
+                    }
+                }
+            } catch (UnauthorizedException | SubscriptionExpiredException e) {
+                throw e; // Re-throw these specific exceptions
+            } catch (Exception e) {
+                System.err.println("Warning: Failed to check subscription status during token refresh for orgId " + user.getOrgId() + ": " + e.getMessage());
+                // Continue with token refresh but without allowedSystems - backwards compatibility
+            }
+        }
+
         // Fetch organization to get tenantId, name, and logo
         String tenantId = "UNKNOWN";
         String orgName = "UNKNOWN";
@@ -307,7 +443,7 @@ public class AuthService {
         }
 
         String newJwt = tokenProvider.generateToken(authentication, user.getId(),
-                user.getOrgId(), tenantId, user.getBranchId());
+                user.getOrgId(), tenantId, user.getBranchId(), allowedSystems);
 
         List<String> roles = userDetails.getAuthorities().stream()
                 .map(item -> item.getAuthority())
